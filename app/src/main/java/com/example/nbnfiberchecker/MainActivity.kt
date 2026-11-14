@@ -799,6 +799,32 @@ fun SearchDialog(
                     shape = RoundedCornerShape(16.dp)
                 )
 
+                if (viewModel.isSearching) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            "Searching NBN locations...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else if (viewModel.searchError != null) {
+                    Text(
+                        text = "Error: ${viewModel.searchError}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                }
+
                 if (viewModel.searchResults.isNotEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -838,9 +864,9 @@ fun SearchDialog(
                             }
                         }
                     }
-                } else if (query.isNotBlank()) {
+                } else if (!viewModel.isSearching && query.isNotBlank() && viewModel.searchError == null) {
                     Text(
-                        "Searching NBN locations...",
+                        "No matching NBN addresses found.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp)

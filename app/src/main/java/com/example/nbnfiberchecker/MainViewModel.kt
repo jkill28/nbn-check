@@ -8,8 +8,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.nbnfiberchecker.data.AddressDetail
 import com.example.nbnfiberchecker.data.AddressSuggestion
 import com.example.nbnfiberchecker.data.NbnRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class ThemeMode {
@@ -33,6 +35,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     var searchResults by mutableStateOf<List<AddressSuggestion>>(emptyList())
         private set
+
+    var isSearching by mutableStateOf(false)
+        private set
+
+    var searchError by mutableStateOf<String?>(null)
+        private set
+
+    private var searchJob: Job? = null
 
     var themeMode by mutableStateOf(loadThemeMode())
         private set
@@ -99,14 +109,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun search(query: String) {
-        if (query.isBlank()) {
+        searchJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) {
             searchResults = emptyList()
+            isSearching = false
+            searchError = null
             return
         }
-        viewModelScope.launch {
-            repository.searchAddress(query).onSuccess {
-                searchResults = it
+
+        searchJob = viewModelScope.launch {
+            isSearching = true
+            searchError = null
+            // Debounce for 350ms for normal text queries so we don't bombard the API per keystroke
+            if (!trimmed.matches(Regex("(?i)^LOC\\d+$"))) {
+                delay(350)
             }
+            repository.searchAddress(trimmed)
+                .onSuccess {
+                    searchResults = it
+                    isSearching = false
+                }
+                .onFailure {
+                    searchError = it.message ?: "Network error searching address"
+                    isSearching = false
+                }
         }
     }
 }
