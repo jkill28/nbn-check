@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -43,15 +44,19 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.nbnfiberchecker.data.AddressDetail
 import com.example.nbnfiberchecker.data.AddressSuggestion
+import com.example.nbnfiberchecker.notifications.NbnNotificationHelper
+import com.example.nbnfiberchecker.ui.SettingsScreen
 import com.example.nbnfiberchecker.ui.theme.LocalExtendedColors
 import com.example.nbnfiberchecker.ui.theme.NBNFiberCheckerTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NbnNotificationHelper.createNotificationChannel(this)
         enableEdgeToEdge()
         setContent {
             val mainViewModel: MainViewModel = viewModel()
+            var showSettings by remember { mutableStateOf(false) }
             val isDark = when (mainViewModel.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -59,7 +64,22 @@ class MainActivity : ComponentActivity() {
             }
 
             NBNFiberCheckerTheme(darkTheme = isDark) {
-                MainScreen(viewModel = mainViewModel)
+                AnimatedContent(
+                    targetState = showSettings,
+                    label = "screen_transition"
+                ) { inSettings ->
+                    if (inSettings) {
+                        SettingsScreen(
+                            viewModel = mainViewModel,
+                            onBack = { showSettings = false }
+                        )
+                    } else {
+                        MainScreen(
+                            viewModel = mainViewModel,
+                            onOpenSettings = { showSettings = true }
+                        )
+                    }
+                }
             }
         }
     }
@@ -67,7 +87,10 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(viewModel: MainViewModel = viewModel()) {
+fun MainScreen(
+    viewModel: MainViewModel = viewModel(),
+    onOpenSettings: () -> Unit = {}
+) {
     val context = LocalContext.current
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
     var showSearchDialog by remember { mutableStateOf(false) }
@@ -137,7 +160,30 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         currentMode = viewModel.themeMode,
                         onSelectMode = { viewModel.updateThemeMode(it) }
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    // Settings Menu Button
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, LocalExtendedColors.current.cardBorder),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenSettings)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = "Settings",
+                                tint = if (viewModel.dailyCheckEnabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
