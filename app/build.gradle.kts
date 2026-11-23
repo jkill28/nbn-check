@@ -23,7 +23,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.weshlameche.nbnfiberchecker"
+        applicationId = "com.wesh.nbn"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
