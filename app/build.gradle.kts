@@ -1,17 +1,31 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val keystoreCandidates = listOf(
+    file("/workspaces/.config/play-console/keystore.properties"),
+    file("/home/jules/.config/play-console/keystore.properties")
+)
+val keystorePropsFile = keystoreCandidates.firstOrNull { it.exists() }
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile != null) {
+        FileInputStream(keystorePropsFile).use { load(it) }
+    }
+}
+
 android {
     namespace = "com.example.nbnfiberchecker"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.nbnfiberchecker"
+        applicationId = "com.weshlameche.nbnfiberchecker"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -21,8 +35,28 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (keystorePropsFile != null) {
+                val configuredStoreFile = file(keystoreProps.getProperty("storeFile"))
+                val resolvedStoreFile = if (configuredStoreFile.exists()) {
+                    configuredStoreFile
+                } else {
+                    File(keystorePropsFile.parentFile, configuredStoreFile.name)
+                }
+                storeFile = resolvedStoreFile
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (keystorePropsFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
