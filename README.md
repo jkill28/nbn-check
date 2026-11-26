@@ -3,7 +3,7 @@
 **Dernière mise à jour :** 26 novembre 2026
 
 ## 1. Aucune collecte de données personnelles
-Les applications Android développées et publiées par **Julien Ménager** respectent strictement votre vie privée. 
+Les applications Android développées et publiées par **JuMe28** respectent strictement votre vie privée. 
 
 * **Aucune donnée collectée :** Ces applications ne collectent, ne récupèrent, ne stockent et ne partagent **aucune donnée personnelle ou confidentielle** (telle que votre nom, adresse e-mail, localisation, identifiant d'appareil ou données d'utilisation).
 * **Aucun suivi ni publicité :** Aucun outil d'analyse tiers (analytics), traceur publicitaire ou SDK de collecte de données n'est intégré dans ces applications.
