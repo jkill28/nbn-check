@@ -42,12 +42,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.nbnfiberchecker.data.AddressChange
 import com.example.nbnfiberchecker.data.AddressDetail
 import com.example.nbnfiberchecker.data.AddressSuggestion
 import com.example.nbnfiberchecker.notifications.NbnNotificationHelper
 import com.example.nbnfiberchecker.ui.SettingsScreen
 import com.example.nbnfiberchecker.ui.theme.LocalExtendedColors
 import com.example.nbnfiberchecker.ui.theme.NBNFiberCheckerTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,6 +98,19 @@ fun MainScreen(
     val context = LocalContext.current
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
     var showSearchDialog by remember { mutableStateOf(false) }
+    var selectedDetailForHistory by remember { mutableStateOf<AddressDetail?>(null) }
+
+    // Reload persisted history whenever MainScreen resumes (e.g. after background worker runs)
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.reloadChangeHistory()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     BackHandler {
         val currentTime = System.currentTimeMillis()
@@ -113,6 +130,21 @@ fun MainScreen(
                 showSearchDialog = false
             },
             viewModel = viewModel
+        )
+    }
+
+    selectedDetailForHistory?.let { selectedDetail ->
+        val locId = selectedDetail.id
+        val changes = viewModel.getHistoryForLocation(locId)
+        AddressHistoryDialog(
+            detail = selectedDetail,
+            changes = changes,
+            onDismiss = { selectedDetailForHistory = null },
+            onClearHistory = {
+                if (!locId.isNullOrBlank()) {
+                    viewModel.clearHistoryForLocation(locId)
+                }
+            }
         )
     }
 
@@ -240,8 +272,11 @@ fun MainScreen(
 
                     // Address detail cards
                     items(viewModel.results, key = { it.id ?: it.formattedAddress ?: it.hashCode().toString() }) { detail ->
+                        val changeCount = viewModel.getHistoryForLocation(detail.id).size
                         ExpressiveNbnCard(
                             detail = detail,
+                            changeCount = changeCount,
+                            onClick = { selectedDetailForHistory = detail },
                             onDelete = { detail.id?.let { viewModel.removeLocationById(it) } }
                         )
                     }
@@ -373,6 +408,8 @@ fun RolloutSummaryBanner(
 @Composable
 fun ExpressiveNbnCard(
     detail: AddressDetail,
+    changeCount: Int = 0,
+    onClick: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
@@ -402,13 +439,16 @@ fun ExpressiveNbnCard(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, extendedColors.cardBorder),
         shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header Row: Address & Delete Icon
+            // Header Row: Address & Action Icons (History Badge + Delete Icon)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -424,18 +464,61 @@ fun ExpressiveNbnCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = buildString {
-                            append(detail.id ?: "Unknown LOC")
-                            if (detail.mduFibreEligibility == true) {
-                                append(" · MDU Multi-dwelling")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = buildString {
+                                append(detail.id ?: "Unknown LOC")
+                                if (detail.mduFibreEligibility == true) {
+                                    append(" · MDU Multi-dwelling")
+                                }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Surface(
+                            shape = CircleShape,
+                            color = if (changeCount > 0) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            contentColor = if (changeCount > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             }
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.History,
+                                    contentDescription = "Change History",
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = if (changeCount > 0) {
+                                        "$changeCount ${if (changeCount == 1) "change" else "changes"}"
+                                    } else {
+                                        "History"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -928,4 +1011,249 @@ fun SearchDialog(
         shape = RoundedCornerShape(24.dp),
         containerColor = MaterialTheme.colorScheme.surface
     )
+}
+
+@Composable
+fun AddressHistoryDialog(
+    detail: AddressDetail,
+    changes: List<AddressChange>,
+    onDismiss: () -> Unit,
+    onClearHistory: () -> Unit
+) {
+    val extendedColors = LocalExtendedColors.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Status Change History",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = detail.formattedAddress ?: detail.id ?: "Monitored Address",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        },
+        text = {
+            if (changes.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, extendedColors.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Update,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Text(
+                            text = "No Status Changes Recorded Yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Text(
+                            text = "Status and target eligibility date changes detected during refreshes or daily background checks will appear here.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(changes, key = { "${it.timestamp}_${it.previousStatus}_${it.newStatus}_${it.previousDate}_${it.newDate}" }) { change ->
+                        ChangeHistoryItemCard(change = change)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Close", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            if (changes.isNotEmpty()) {
+                TextButton(onClick = onClearHistory) {
+                    Text(
+                        text = "Clear History",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    )
+}
+
+@Composable
+private fun ChangeHistoryItemCard(change: AddressChange) {
+    val extendedColors = LocalExtendedColors.current
+    val formattedDate = remember(change.timestamp) {
+        val formatter = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+        formatter.format(Date(change.timestamp))
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, extendedColors.cardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = formattedDate,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (change.statusChanged) {
+                ChangeTransitionRow(
+                    label = "STATUS",
+                    previousValue = change.previousStatus,
+                    newValue = change.newStatus,
+                    accentColor = extendedColors.eligibleStatus
+                )
+            }
+
+            if (change.dateChanged) {
+                ChangeTransitionRow(
+                    label = "TARGET DATE",
+                    previousValue = change.previousDate,
+                    newValue = change.newDate,
+                    accentColor = extendedColors.plannedStatus
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChangeTransitionRow(
+    label: String,
+    previousValue: String,
+    newValue: String,
+    accentColor: Color
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
+                Text(
+                    text = previousValue,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = "changed to",
+                tint = accentColor,
+                modifier = Modifier.size(14.dp)
+            )
+
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = accentColor.copy(alpha = 0.15f),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
+                Text(
+                    text = newValue,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
 }

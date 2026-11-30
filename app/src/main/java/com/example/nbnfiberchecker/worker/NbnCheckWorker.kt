@@ -64,7 +64,7 @@ object NbnCheckRunner {
 
             val previousSnapshot = existingSnapshots[id]
             if (previousSnapshot != null) {
-                NbnChangeDetector.detectChange(previousSnapshot, detail)?.let { change ->
+                NbnChangeDetector.detectChange(previousSnapshot, detail, nowMillis)?.let { change ->
                     changes.add(change)
                 }
             }
@@ -77,6 +77,9 @@ object NbnCheckRunner {
         if (checkedCount > 0) {
             prefs.saveAddressSnapshots(updatedSnapshots)
             prefs.setLastCheckTimestamp(nowMillis)
+        }
+        if (changes.isNotEmpty()) {
+            prefs.appendChanges(changes)
         }
 
         NbnCheckOutcome(

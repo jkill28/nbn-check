@@ -58,12 +58,14 @@ class DailyCheckLogicTest {
             targetEligibilityQuarter = "Dec 2026"
         )
 
-        val change = NbnChangeDetector.detectChange(snapshot, detail)
+        val fixedTime = 1732956000000L
+        val change = NbnChangeDetector.detectChange(snapshot, detail, timestamp = fixedTime)
         assertNotNull(change)
         assertTrue(change!!.statusChanged)
         assertFalse(change.dateChanged)
         assertEquals("Planned Upgrade", change.previousStatus)
         assertEquals("Upgrade Available (Eligible)", change.newStatus)
+        assertEquals(fixedTime, change.timestamp)
         assertTrue(change.formatSummary().contains("Status:"))
     }
 

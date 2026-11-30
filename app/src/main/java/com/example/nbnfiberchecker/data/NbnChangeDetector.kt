@@ -32,6 +32,7 @@ data class AddressSnapshot(
     }
 }
 
+@Serializable
 data class AddressChange(
     val id: String,
     val formattedAddress: String,
@@ -40,7 +41,8 @@ data class AddressChange(
     val newStatus: String,
     val dateChanged: Boolean,
     val previousDate: String,
-    val newDate: String
+    val newDate: String,
+    val timestamp: Long = System.currentTimeMillis()
 ) {
     fun formatSummary(): String {
         val parts = mutableListOf<String>()
@@ -92,7 +94,11 @@ object NbnChangeDetector {
         }
     }
 
-    fun detectChange(previous: AddressSnapshot, current: AddressDetail): AddressChange? {
+    fun detectChange(
+        previous: AddressSnapshot,
+        current: AddressDetail,
+        timestamp: Long = System.currentTimeMillis()
+    ): AddressChange? {
         val techTypeChanged = !equalsNormalized(previous.techType, current.techType)
         val techChangeStatusChanged = !equalsNormalized(previous.techChangeStatus, current.techChangeStatus)
         val techFlipChanged = !equalsNormalized(previous.techFlip, current.techFlip)
@@ -159,7 +165,8 @@ object NbnChangeDetector {
             newStatus = newStatusDisplay,
             dateChanged = dateChanged,
             previousDate = prevDateDisplay,
-            newDate = newDateDisplay
+            newDate = newDateDisplay,
+            timestamp = timestamp
         )
     }
 }

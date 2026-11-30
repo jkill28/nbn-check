@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.nbnfiberchecker.data.AddressChange
 import com.example.nbnfiberchecker.data.AddressDetail
 import com.example.nbnfiberchecker.data.AddressSuggestion
 import com.example.nbnfiberchecker.data.NbnPreferences
@@ -67,6 +68,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     var manualCheckMessage by mutableStateOf<String?>(null)
         private set
+
+    var changeHistory by mutableStateOf<Map<String, List<AddressChange>>>(prefs.getAllChangeHistory())
+        private set
+
+    fun getHistoryForLocation(locationId: String?): List<AddressChange> {
+        if (locationId.isNullOrBlank()) return emptyList()
+        return changeHistory[locationId] ?: emptyList()
+    }
+
+    fun clearHistoryForLocation(locationId: String) {
+        prefs.removeChangeHistory(locationId)
+        changeHistory = prefs.getAllChangeHistory()
+    }
+
+    fun reloadChangeHistory() {
+        changeHistory = prefs.getAllChangeHistory()
+        lastCheckTimestamp = prefs.getLastCheckTimestamp()
+    }
 
     val eligibleCount: Int
         get() = results.count { detail ->
@@ -151,6 +170,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 results = outcome.details
                 lastCheckTimestamp = outcome.timestamp
             }
+            changeHistory = prefs.getAllChangeHistory()
             if (outcome.changes.isNotEmpty()) {
                 NbnNotificationHelper.showChangeNotifications(getApplication(), outcome.changes)
                 val count = outcome.changes.size
@@ -186,8 +206,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val fetched = deferred.awaitAll().mapNotNull { it.getOrNull() }
             results = fetched
             if (fetched.isNotEmpty()) {
-                prefs.updateSnapshots(fetched)
+                prefs.recordChangesAndUpdateSnapshots(fetched)
             }
+            changeHistory = prefs.getAllChangeHistory()
             isRefreshing = false
         }
     }
@@ -204,6 +225,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_locationIds.remove(id)) {
             saveIds()
             prefs.removeSnapshot(id)
+            changeHistory = prefs.getAllChangeHistory()
             refresh()
         }
     }
