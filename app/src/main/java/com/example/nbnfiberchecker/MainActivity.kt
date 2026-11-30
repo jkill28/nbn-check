@@ -99,6 +99,7 @@ fun MainScreen(
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var selectedDetailForHistory by remember { mutableStateOf<AddressDetail?>(null) }
+    var detailPendingRemoval by remember { mutableStateOf<AddressDetail?>(null) }
 
     // Reload persisted history whenever MainScreen resumes (e.g. after background worker runs)
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -144,6 +145,20 @@ fun MainScreen(
                 if (!locId.isNullOrBlank()) {
                     viewModel.clearHistoryForLocation(locId)
                 }
+            }
+        )
+    }
+
+    detailPendingRemoval?.let { detailToRemove ->
+        RemoveAddressConfirmDialog(
+            detail = detailToRemove,
+            onDismiss = { detailPendingRemoval = null },
+            onConfirm = {
+                detailToRemove.id?.let { viewModel.removeLocationById(it) }
+                if (selectedDetailForHistory?.id == detailToRemove.id) {
+                    selectedDetailForHistory = null
+                }
+                detailPendingRemoval = null
             }
         )
     }
@@ -277,7 +292,7 @@ fun MainScreen(
                             detail = detail,
                             changeCount = changeCount,
                             onClick = { selectedDetailForHistory = detail },
-                            onDelete = { detail.id?.let { viewModel.removeLocationById(it) } }
+                            onDelete = { detailPendingRemoval = detail }
                         )
                     }
                 }
@@ -1004,6 +1019,103 @@ fun SearchDialog(
             }
         },
         confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", fontWeight = FontWeight.Bold)
+            }
+        },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    )
+}
+
+@Composable
+fun RemoveAddressConfirmDialog(
+    detail: AddressDetail,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val extendedColors = LocalExtendedColors.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                    contentColor = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "Remove Address?",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Are you sure you want to stop monitoring this address? Any saved status change history for it will also be cleared.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, extendedColors.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = detail.formattedAddress ?: detail.id ?: "Selected address",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val locId = detail.id
+                        if (!locId.isNullOrBlank() && !detail.formattedAddress.isNullOrBlank()) {
+                            Text(
+                                text = locId,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
+            ) {
+                Text("Remove", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel", fontWeight = FontWeight.Bold)
             }
