@@ -11,3 +11,5 @@ build_output.log
 gradle.properties
 # Explicitly track the APK
 !nbn-fiber-checker.apk
+# Ignore Android App Bundles
+*.aab
