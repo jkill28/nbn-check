@@ -1,19 +1,19 @@
-# Règles de confidentialité
+# Privacy Policy
 
-**Dernière mise à jour :** 26 novembre 2026
+**Last updated:** December 3, 2026
 
-## 1. Aucune collecte de données personnelles
-Les applications Android développées et publiées par **JuMe28** respectent strictement votre vie privée. 
+## 1. No Personal Data Collection
+The Android applications developed and published by **JuMe28** strictly respect your privacy.
 
-* **Aucune donnée collectée :** Ces applications ne collectent, ne récupèrent, ne stockent et ne partagent **aucune donnée personnelle ou confidentielle** (telle que votre nom, adresse e-mail, localisation, identifiant d'appareil ou données d'utilisation).
-* **Aucun suivi ni publicité :** Aucun outil d'analyse tiers (analytics), traceur publicitaire ou SDK de collecte de données n'est intégré dans ces applications.
-* **Fonctionnement local :** Toutes les données éventuellement générées ou utilisées par l'application restent exclusivement stockées localement sur votre appareil et ne sont jamais transmises à un serveur externe.
+* **No data collected:** These applications do not collect, retrieve, store, or share **any personal or confidential data** (such as your name, email address, location, device identifier, or usage data).
+* **No tracking or advertising:** No third-party analytics tools, advertising trackers, or data-collection SDKs are integrated into these applications.
+* **Local operation:** Any data generated or used by the application remains stored exclusively locally on your device and is never transmitted to an external server.
 
-## 2. Sécurité
-Étant donné qu'aucune donnée n'est collectée ni transmise vers des serveurs distants, vos informations personnelles ne peuvent être ni compromises, ni vendues, ni partagées avec des tiers.
+## 2. Security
+Because no data is collected or transmitted to remote servers, your personal information cannot be compromised, sold, or shared with third parties.
 
-## 3. Modifications
-Ces règles de confidentialité peuvent être mises à jour occasionnellement si les fonctionnalités des applications évoluent. Toute modification sera publiée sur cette page avec une nouvelle date de mise à jour.
+## 3. Changes
+This privacy policy may be updated occasionally as application features evolve. Any changes will be posted on this page with a new update date.
 
 ## 4. Contact
-Pour toute question concernant ces règles de confidentialité, vous pouvez me contacter directement via mon profil GitHub.
+If you have any questions about this privacy policy, you can contact me directly via my GitHub profile.
